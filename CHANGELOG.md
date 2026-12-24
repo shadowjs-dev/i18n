@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+### Changed
+
+- `t()` costs about 45% fewer CPU instructions for a plain message and 27% fewer for an ICU message. The caches reorder their entries only when they are more than half full, and the direction of a locale is worked out once.
+
 ## 1.3.0
 
 ### Changed

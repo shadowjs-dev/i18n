@@ -1,6 +1,7 @@
 import { untrack } from "@shadow-js/core";
 import { I18nError } from "../errors";
-import { localeDirection } from "../locale";
+import type { IntlCache } from "../intl";
+import { type Direction, localeDirection } from "../locale";
 import {
   dateOptions,
   type FormatContext,
@@ -63,11 +64,26 @@ function placeholder(name: string): string {
   return `{${name}}`;
 }
 
+/** The direction of each locale messages were formatted in, per Intl cache: asking `Intl.Locale` for it is slow. */
+const DIRECTIONS = /* @__PURE__ */ new WeakMap<IntlCache, Map<string, Direction>>();
+const MAX_DIRECTIONS = 256;
+
 function shouldIsolate(ctx: FormatContext, options: FormatOptions | undefined): boolean {
   const mode = options?.isolation;
   if (mode === "always") return true;
   if (mode === "never") return false;
-  return localeDirection(ctx.locale, ctx.intl) === "rtl";
+  let known = DIRECTIONS.get(ctx.intl);
+  if (known === undefined) {
+    known = new Map();
+    DIRECTIONS.set(ctx.intl, known);
+  }
+  let direction = known.get(ctx.locale);
+  if (direction === undefined) {
+    direction = localeDirection(ctx.locale, ctx.intl);
+    if (known.size >= MAX_DIRECTIONS) known.clear();
+    known.set(ctx.locale, direction);
+  }
+  return direction === "rtl";
 }
 
 /** One level of output being assembled; adjacent strings are merged. */

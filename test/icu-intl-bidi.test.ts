@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createI18nFull } from "../src/full";
 import { icuCompile, icuCompiler } from "../src/icu/compile";
 import { type FormatOptions, formatToParts, formatToString } from "../src/icu/format";
@@ -240,6 +240,23 @@ describe("bidi isolation of interpolated strings", () => {
     const unknown = { isolation: "sideways" } as unknown as FormatOptions;
     expect(run("Hi {n}", { n: "Ada" }, "en", unknown)).toBe("Hi Ada");
     expect(run("Hi {n}", { n: "Ada" }, "ar", unknown)).toBe(`Hi ${FSI}Ada${PDI}`);
+  });
+
+  it("[I18N-386] the direction of a locale is looked up once, and at most 256 are remembered per cache", () => {
+    const lookups = vi.spyOn(Intl.Locale.prototype, "getTextInfo");
+    onTestFinished(() => lookups.mockRestore());
+    const { ctx } = makeCtx("ar");
+    const message = parseMessage("{name}");
+    const formatIn = (locale: string): string =>
+      formatToString(message, { name: "x" }, { ...ctx, locale });
+    for (let n = 0; n < 256; n += 1) expect(formatIn(`ar-x-n${n}`)).toBe(`${FSI}x${PDI}`);
+    expect(lookups).toHaveBeenCalledTimes(256);
+    formatIn("ar-x-n0");
+    expect(lookups).toHaveBeenCalledTimes(256);
+    // One more than the bound empties the cache: the first locale is looked up again, with the same answer.
+    formatIn("ar-x-n256");
+    expect(formatIn("ar-x-n0")).toBe(`${FSI}x${PDI}`);
+    expect(lookups).toHaveBeenCalledTimes(258);
   });
 
   it("[I18N-385] rich parts and the compiled message apply the same rule", () => {

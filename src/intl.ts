@@ -159,11 +159,14 @@ export function createIntlCache(capacity: number = INTL_CACHE_SIZE): IntlCache {
   }
   const store = new Map<string, unknown>();
   function get<T>(key: string, make: () => T): T {
-    if (store.has(key)) {
-      const hit = store.get(key) as T;
-      // Re-insert so Map order is recency order.
-      store.delete(key);
-      store.set(key, hit);
+    const hit = store.get(key) as T | undefined;
+    if (hit !== undefined) {
+      // Re-insert so Map order is recency order. While the cache is half empty nothing is close to being evicted, and
+      // whatever is in use is moved up long before anything is.
+      if (store.size * 2 > capacity) {
+        store.delete(key);
+        store.set(key, hit);
+      }
       return hit;
     }
     const made = make();

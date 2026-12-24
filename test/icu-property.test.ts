@@ -168,9 +168,11 @@ describe("ICU parser properties", () => {
         parseMessage(source, { maxLength: 1_000_000, maxNodes: 1_000_000 });
       return performance.now() - started;
     };
+    // The best of a few runs: one run on a busy machine measures the machine.
+    const best = (n: number): number => Math.min(sample(n), sample(n), sample(n));
     sample(50);
-    const small = sample(50);
-    const large = sample(400);
+    const small = best(50);
+    const large = best(400);
     expect(large).toBeLessThan(Math.max(small, 1) * 40);
   });
 

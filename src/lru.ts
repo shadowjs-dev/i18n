@@ -39,8 +39,11 @@ export class BoundedCache<K, V> {
   get(key: K): V | undefined {
     if (!this.#store.has(key)) return undefined;
     const value = this.#store.get(key) as V;
-    this.#store.delete(key);
-    this.#store.set(key, value);
+    // The order only matters once the cache fills up, and what is in use is moved up long before anything is evicted.
+    if (this.#store.size * 2 > this.#capacity) {
+      this.#store.delete(key);
+      this.#store.set(key, value);
+    }
     return value;
   }
 

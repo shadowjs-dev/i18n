@@ -243,7 +243,15 @@ describe("bidi isolation of interpolated strings", () => {
   });
 
   it("[I18N-386] the direction of a locale is looked up once, and at most 256 are remembered per cache", () => {
-    const lookups = vi.spyOn(Intl.Locale.prototype, "getTextInfo");
+    // Node 22 has the older `textInfo` getter only; the runtime reads whichever there is.
+    const prototype = Intl.Locale.prototype as unknown as {
+      getTextInfo(): unknown;
+      readonly textInfo: unknown;
+    };
+    const lookups =
+      typeof prototype.getTextInfo === "function"
+        ? vi.spyOn(prototype, "getTextInfo")
+        : vi.spyOn(prototype, "textInfo", "get");
     onTestFinished(() => lookups.mockRestore());
     const { ctx } = makeCtx("ar");
     const message = parseMessage("{name}");
